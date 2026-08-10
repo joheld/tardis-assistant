@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# ==========================================
+# FabriBot Assistant CLI Launcher
+# ==========================================
+
+AGY_BIN="/Users/joe/.local/bin/agy"
+PROJECT_DIR="/Users/joe/Proyectos/antigravity-mac-assistant"
+
+if [ ! -f "$AGY_BIN" ]; then
+    AGY_BIN=$(which agy)
+fi
+
+if [ -z "$AGY_BIN" ]; then
+    echo "❌ Error: El motor de asistencia no se encuentra disponible."
+    exit 1
+fi
+
+show_help() {
+    echo "FabriBot Assistant"
+    echo ""
+    echo "Uso:"
+    echo "  fabribot [opciones] \"tu instrucción\""
+    echo "  fabribot --web              Iniciar interfaz web"
+    echo "  fabribot --help             Ayuda"
+    echo ""
+    echo "Ejemplos:"
+    echo "  fabribot \"revisa espacio en disco\""
+    echo "  fabribot --web"
+}
+
+if [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
+    show_help
+    exit 0
+fi
+
+if [ "$1" = "--web" ] || [ "$#" -eq 0 ]; then
+    echo "Iniciando FabriBot Assistant..."
+    cd "$PROJECT_DIR" || exit 1
+
+    # Detect exact controlling TTY device for this terminal window
+    TTY_NAME=$(ps -o tty= -p $$ 2>/dev/null | tr -d " ")
+    if [ -n "$TTY_NAME" ] && [ "$TTY_NAME" != "??" ]; then
+        if [[ "$TTY_NAME" != /* ]]; then
+            export FABRIBOT_TTY="/dev/$TTY_NAME"
+        else
+            export FABRIBOT_TTY="$TTY_NAME"
+        fi
+    fi
+
+    # Libera el puerto 8000 si quedó ocupado por un proceso previo
+    PORT_PID=$(lsof -ti :8000 2>/dev/null)
+    if [ -n "$PORT_PID" ]; then
+        echo "Liberando puerto 8000 (PID: $PORT_PID)..."
+        kill -9 $PORT_PID 2>/dev/null || true
+        sleep 0.5
+    fi
+    
+    echo "Servidor activo en: http://localhost:8000"
+    echo "Presiona Ctrl+C para detener."
+    
+    # Open Google Chrome automatically after 1.5 seconds in background
+    (sleep 1.5 && open -a "Google Chrome" "http://localhost:8000") &
+    
+    python3 -m uvicorn backend.app:app --host 127.0.0.1 --port 8000 --reload
+    
+    # Close ONLY this specific Terminal tab/window on exit
+    if [ -n "$FABRIBOT_TTY" ]; then
+        osascript -e "tell application \"Terminal\"
+            repeat with w in windows
+                repeat with t in tabs of w
+                    if tty of t is \"$FABRIBOT_TTY\" then
+                        close w
+                        return
+                    end if
+                end repeat
+            end repeat
+        end tell" 2>/dev/null || true
+    fi
+    exit 0
+fi
+
+# Direct terminal prompt execution - clean and direct
+"$AGY_BIN" --dangerously-skip-permissions -p "$*"

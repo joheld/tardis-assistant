@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tardis Assistant</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" type="image/png" href="/static/app_icon.png">
+  <!-- Marked.js for rendering response markdown -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+  <div class="app-container">
+    <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="toggleSidebar()"></div>
+    <!-- Sidebar - Sand Editorial Column -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-header">
+        <div class="brand">
+          <!-- Custom Brand App Icon -->
+          <div class="claude-spark-icon">
+            <img src="/static/app_icon.png" class="brand-avatar-img" alt="Tardis" />
+          </div>
+          <span class="brand-title">Tardis</span>
+        </div>
+        <button class="theme-toggle-btn" onclick="toggleTheme()" title="Cambiar Tema">
+          <span id="theme-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </span>
+        </button>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="sidebar-nav">
+        <button class="nav-tab active" id="tab-btn-chat" onclick="switchTab('chat')">
+          <svg class="tab-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Chats</span>
+        </button>
+        <button class="nav-tab" id="tab-btn-auto" onclick="switchTab('auto')">
+          <svg class="tab-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Tareas automáticas</span>
+        </button>
+      </div>
+
+      <!-- CHAT TAB CONTENT -->
+      <div class="tab-content active" id="tab-chat-content">
+        <button class="new-chat-btn" onclick="startNewChat()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Nuevo Chat</span>
+        </button>
+
+        <div class="section-title">Historial de conversaciones</div>
+        <div class="conversations-list" id="conversations-list">
+          <!-- Dynamically loaded chat sessions -->
+        </div>
+      </div>
+
+      <!-- AUTOMATIONS TAB CONTENT -->
+      <div class="tab-content" id="tab-auto-content">
+        <button class="new-chat-btn" onclick="toggleAutomationForm()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Nueva Tarea Programada</span>
+        </button>
+
+        <!-- Automation Form -->
+        <div class="auto-form" id="auto-form" style="display: none;">
+          <div class="form-section-title">NUEVA TAREA AUTOMÁTICA</div>
+          
+          <input type="text" id="auto-title" placeholder="Nombre de la tarea (ej: Diagnóstico de Disco)" class="input-field" />
+          <textarea id="auto-prompt" placeholder="Instrucción (ej: Revisa espacio en disco y notifica carpetas pesadas)" class="input-field" rows="3"></textarea>
+          
+          <div class="form-group">
+            <label class="form-label">Categoría:</label>
+            <select id="auto-category" class="input-field select-field">
+              <option value="sistema">⚡ Sistema & Mantenimiento</option>
+              <option value="archivos">📂 Archivos & Downloads</option>
+              <option value="reportes">📊 Reportes & Analítica</option>
+              <option value="monitoreo">🔍 Monitoreo & Alertas</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Frecuencia:</label>
+            <div class="freq-pills">
+              <button type="button" class="freq-pill" onclick="setFreqPreset(1)">1h</button>
+              <button type="button" class="freq-pill" onclick="setFreqPreset(6)">6h</button>
+              <button type="button" class="freq-pill active" onclick="setFreqPreset(24)">Diario</button>
+              <button type="button" class="freq-pill" onclick="setFreqPreset(168)">Semanal</button>
+            </div>
+            <input type="number" id="auto-interval" value="24" min="1" class="input-field" style="margin-top: 6px;" placeholder="Horas..." />
+          </div>
+
+          <div class="form-actions">
+            <button onclick="saveAutomation()" class="btn-primary">Guardar Tarea</button>
+            <button onclick="toggleAutomationForm()" class="btn-secondary">Cancelar</button>
+          </div>
+        </div>
+
+        <div class="section-title">Tareas activas</div>
+        <div class="automations-list" id="automations-list">
+          <!-- Dynamically loaded automations -->
+        </div>
+
+        <div class="section-title" style="margin-top: 0.8rem;">Registro de ejecuciones</div>
+        <div class="logs-list" id="automation-logs-list">
+          <!-- Logs loaded dynamically -->
+        </div>
+      </div>
+
+      <!-- System Status Widget & Privacy -->
+      <div class="auto-card" style="margin-top: auto; padding: 0.75rem 0.85rem;">
+        <div class="auto-header" style="font-size: 0.71rem; color: var(--text-dim); text-transform: uppercase;">
+          <span style="display: flex; align-items: center; gap: 0.35rem;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Estado del Sistema
+          </span>
+          <div class="status-badge" style="display: flex; align-items: center; gap: 0.35rem; color: var(--accent-emerald);">
+            <div style="width: 6px; height: 6px; background: var(--accent-emerald); border-radius: 50%;"></div>
+            <span style="font-size: 0.72rem; font-weight: 500;">Activo</span>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 0.76rem; margin-top: 0.3rem; color: var(--text-muted);">
+          <span>Modelo: Apple Silicon</span>
+          <span style="font-family: var(--font-mono);" id="sys-disk">--</span>
+        </div>
+        <div class="privacy-note">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Corre en tu máquina. Tus chats se quedan contigo.</span>
+        </div>
+        <div class="session-footer-actions">
+          <button type="button" class="session-pill-btn restart" id="btn-restart-sidebar" title="Reiniciar Servidor">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            <span>Reiniciar</span>
+          </button>
+          <button type="button" class="session-pill-btn logout" id="btn-logout-sidebar" title="Terminar Sesión Segura">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Finalizar</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-chat-area">
+      <!-- Header with Topbar Sidebar Toggle & Session Controls -->
+      <header class="chat-header">
+        <div class="session-info">
+          <button class="sidebar-toggle-btn" id="sidebar-toggle-header" onclick="toggleSidebar()" title="Mostrar/Ocultar Menú Lateral">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+          </button>
+          <div>
+            <div class="session-title" id="current-chat-title">Tardis Assistant</div>
+            <div class="session-subtitle">Tardis · Ejecución Local · Asistente IA</div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <button type="button" class="header-action-btn" id="btn-session-header" title="Opciones de Sesión y Seguridad">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span>Sesión</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Messages Scroll Area (Claude Centered Document Layout) -->
+      <div class="messages-wrapper" id="messages-list">
+        <!-- Default Welcome / Inspiration State -->
+        <div class="welcome-container" id="welcome-container">
+          <div class="message assistant">
+            <div class="avatar-orb">
+              <img src="/static/app_icon.png" class="bot-avatar-img" alt="Tardis" />
+            </div>
+            <div class="msg-bubble">
+              <p>¡Hola! Soy **Tardis Assistant**.</p>
+              <p style="color: var(--text-muted); font-size: 0.95rem; margin-top: 0.25rem;">Respondo preguntas, ejecuto comandos locales y cuido tu privacidad.</p>
+            </div>
+          </div>
+
+          <!-- Inspiration Suggestions -->
+          <div class="inspiration-panel">
+            <div class="section-title">Sugerencias rápidas</div>
+            <div class="inspiration-cards">
+              <button class="inspiration-btn" onclick="runPrompt('Haz un diagnóstico rápido del espacio en disco y memoria')">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <span>"Haz un diagnóstico de espacio en disco y memoria"</span>
+              </button>
+              <button class="inspiration-btn" onclick="runPrompt('Inspecciona la carpeta ~/Downloads y muestra los archivos recientes')">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                <span>"Inspecciona la carpeta Downloads y lista archivos recientes"</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Input Tray -->
+      <footer class="input-container">
+        <input type="file" id="file-input" style="display: none;" onchange="handleFileSelect(event)" multiple />
+
+        <form id="chat-form" onsubmit="handleSubmit(event)">
+          <div class="attachment-preview-bar" id="attachment-preview-bar" style="display: none;"></div>
+
+          <div class="input-box" id="input-box">
+            <button type="button" class="attachment-btn" onclick="document.getElementById('file-input').click()" title="Adjuntar archivo o documento">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <textarea id="prompt-input" placeholder="Escribe una pregunta o adjunta un archivo para analizar..." rows="1" onkeydown="handleKeyDown(event)"></textarea>
+            <button type="submit" class="send-btn" id="send-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
+          </div>
+        </form>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Log Detail Modal -->
+  <div class="modal-overlay" id="log-modal-overlay" style="display: none;" onclick="closeLogModal()">
+    <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="category-tag" id="log-modal-status">✅ Éxito</span>
+          <h3 id="log-modal-title">Detalle de Ejecución</h3>
+        </div>
+        <button class="modal-close-btn" onclick="closeLogModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="log-meta-row">
+          <span>🕒 Fecha: <strong id="log-modal-time">--</strong></span>
+        </div>
+
+        <div class="log-files-box" id="log-files-box" style="display: none;">
+          <div class="form-label" style="margin-bottom: 0.35rem;">📂 ARCHIVOS CREADOS / MODIFICADOS:</div>
+          <div class="log-files-list" id="log-files-list"></div>
+        </div>
+
+        <div class="form-label" style="margin-top: 0.8rem; margin-bottom: 0.35rem;">SALIDA COMPLETA:</div>
+        <div class="log-output-pre" id="log-modal-output"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Session Control Modal -->
+  <div class="modal-overlay" id="session-modal-overlay" style="display: none;" onclick="closeSessionModal()">
+    <div class="modal-card" onclick="event.stopPropagation()" style="max-width: 440px;">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="category-tag">🔒 Seguridad & Sesión</span>
+          <h3>Opciones de Sesión</h3>
+        </div>
+        <button class="modal-close-btn" onclick="closeSessionModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 1rem;">
+          Gestiona el estado de ejecución local de FabriBot Assistant en tu Mac:
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+          <button type="button" class="inspiration-btn" id="btn-restart-modal" style="padding: 0.8rem; border-color: var(--border-highlight);">
+            <span style="font-size: 1.1rem;">🔄</span>
+            <div style="text-align: left;">
+              <strong style="color: var(--text-main); display: block; font-size: 0.9rem;">Reiniciar Servidor y Agente</strong>
+              <small style="color: var(--text-muted); font-size: 0.78rem;">Refresca los demonios locales y limpia el búfer de ejecución.</small>
+            </div>
+          </button>
+
+          <button type="button" class="inspiration-btn" id="btn-logout-modal" style="padding: 0.8rem; border-color: rgba(218, 119, 86, 0.3);">
+            <span style="font-size: 1.1rem;">🛑</span>
+            <div style="text-align: left;">
+              <strong style="color: var(--accent-terracotta); display: block; font-size: 0.9rem;">Terminar Sesión de Manera Segura</strong>
+              <small style="color: var(--text-muted); font-size: 0.78rem;">Guarda todas las conversaciones, detiene tareas activas y bloquea la interfaz.</small>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Session Finalized Screen Backdrop Overlay -->
+  <div class="session-locked-overlay" id="session-locked-overlay" style="display: none;">
+    <div class="session-locked-card">
+      <div class="locked-shield-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </div>
+      <h2>Sesión Finalizada de Manera Segura</h2>
+      <p style="margin-bottom: 0.8rem;">Todas las conversaciones fueron guardadas y los procesos locales han sido detenidos.</p>
+      <p style="font-size: 0.82rem; color: var(--text-dim);">Cerrando pestaña del navegador...</p>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
